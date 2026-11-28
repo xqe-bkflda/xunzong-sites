@@ -1,0 +1,201 @@
+{
+  "_note": "需要签名/登录/风控绕过的国内接口。sherlock 的模型（一次裸请求看状态码或正文）覆盖不了这些，所以单独放这里，供自建工具参考。全部来自对官方 APK 的逆向与实测（2026-11）。",
+  "sites": [
+    {
+      "name": "bilibili (搜索)",
+      "group": "短视频",
+      "endpoint": "https://api.bilibili.com/x/web-interface/wbi/search/type",
+      "method": "GET",
+      "auth": "wbi 签名",
+      "params": {
+        "search_type": "bili_user",
+        "keyword": "<kw>",
+        "page": 1,
+        "wts": "<秒级时间戳>",
+        "w_rid": "<md5>"
+      },
+      "referer": "https://search.bilibili.com/",
+      "status": "可用",
+      "notes": "wbi 签名：GET /x/web-interface/nav 取 data.wbi_img.img_url/sub_url，各取文件名去扩展名拼成 64 字符 raw，按固定 64 项 MIXIN 表取前 32 位得 mixin_key；参数 TreeMap 排序 + urlencode（剔除 ' ! ( ) * 五个字符）+ wts，md5(排序后 query + mixin_key) 即 w_rid。实测 keyword=老番茄 → numResults=1000，首条 mid 546195 粉丝 20903139。",
+      "sherlock_note": "本仓库已改用 api.bilibili.com/x/web-interface/card?mid= （免签名），但数字 mid 型过不了 F+。"
+    },
+    {
+      "name": "bilibili (card)",
+      "group": "短视频",
+      "endpoint": "https://api.bilibili.com/x/web-interface/card",
+      "method": "GET",
+      "auth": "无",
+      "params": {
+        "mid": "<数字 mid>"
+      },
+      "status": "可用",
+      "notes": "免签名，未登录可访问。存在 code=0，不存在 code=-404 / message='啥都木有'。",
+      "sherlock_note": "可作为 urlProbe 使用，见 sherlock/sites.json 的说明。"
+    },
+    {
+      "name": "网易云音乐",
+      "group": "音乐",
+      "endpoint": "https://music.163.com/api/cloudsearch/pc",
+      "method": "POST",
+      "auth": "Referer + 简单 Cookie",
+      "params": {
+        "s": "<kw>",
+        "type": 1002,
+        "limit": 30
+      },
+      "referer": "https://music.163.com/",
+      "status": "可用",
+      "notes": "type=1002 是用户搜索。需带 Referer 与任意 Cookie（如 os=pc）。"
+    },
+    {
+      "name": "QQ音乐",
+      "group": "音乐",
+      "endpoint": "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg",
+      "method": "GET",
+      "auth": "无",
+      "params": {
+        "key": "<kw>",
+        "format": "json"
+      },
+      "status": "可用",
+      "notes": "返回 singer/song/album/mv 四段，取 singer 段。"
+    },
+    {
+      "name": "酷狗音乐",
+      "group": "音乐",
+      "endpoint": "https://mobilecdn.kugou.com/api/v3/search/singer",
+      "method": "GET",
+      "auth": "无",
+      "params": {
+        "keyword": "<kw>",
+        "page": 1,
+        "pagesize": 20
+      },
+      "status": "可用",
+      "notes": "证书链有问题，客户端需关掉 TLS 校验。"
+    },
+    {
+      "name": "百度贴吧",
+      "group": "论坛",
+      "endpoint": "https://tieba.baidu.com/mo/q/search/user",
+      "method": "GET",
+      "auth": "无",
+      "params": {
+        "word": "<kw>"
+      },
+      "status": "可用",
+      "notes": "返回 exactMatch + fuzzyMatch 两段。"
+    },
+    {
+      "name": "百度贴吧 (user_json)",
+      "group": "论坛",
+      "endpoint": "https://tieba.baidu.com/i/sys/user_json",
+      "method": "GET",
+      "auth": "无",
+      "params": {
+        "un": "<kw>",
+        "ie": "utf-8"
+      },
+      "status": "可用",
+      "notes": "存在返回 200 + JSON（含 name_show），不存在返回 200 + 空正文。sherlock 无「空响应」判据，故未提交。"
+    },
+    {
+      "name": "抖音",
+      "group": "短视频",
+      "endpoint": "https://www.douyin.com/aweme/v1/web/general/search/single/",
+      "method": "GET",
+      "auth": "a_bogus 签名 + Cookie",
+      "params": {
+        "keyword": "<kw>",
+        "search_channel": "aweme_general",
+        "pd": "user"
+      },
+      "status": "需签名",
+      "notes": "无签名返回 2483「请先登录」。签名算法在 web bundle 里，随版本变。App 侧改用 WebView 跑真页面。"
+    },
+    {
+      "name": "快手",
+      "group": "短视频",
+      "endpoint": "https://www.kuaishou.com/graphql",
+      "method": "POST",
+      "auth": "Cookie + sig4",
+      "params": {
+        "operationName": "visionSearchUser"
+      },
+      "status": "需签名",
+      "notes": "Apollo 禁 introspection，字段 snake_case。本 App 已删除该平台。"
+    },
+    {
+      "name": "小红书",
+      "group": "短视频",
+      "endpoint": "https://edith.xiaohongshu.com/api/sns/web/v1/search/usersearch",
+      "method": "POST",
+      "auth": "x-s / x-t 签名",
+      "status": "需签名",
+      "notes": "裸请求 406 或 -7「版本过低」。"
+    },
+    {
+      "name": "汽水音乐",
+      "group": "音乐",
+      "endpoint": "https://api.qishui.com/luna/search/{type}",
+      "method": "GET",
+      "auth": "X-Argus / X-Gorgon",
+      "status": "需签名",
+      "notes": "裸请求返回 extra.empty_search=1。"
+    },
+    {
+      "name": "小黑盒",
+      "group": "论坛",
+      "endpoint": "https://api.xiaoheihe.cn/bbs/app/api/general/search/v1",
+      "method": "GET",
+      "auth": "hkey + RND16 + 腾讯验证码 ticket",
+      "status": "需签名+验证码",
+      "notes": "签名已还原（hkey = md5(...)），但服务端还要腾讯验证码 ticket，无法纯 HTTP 通过。"
+    },
+    {
+      "name": "库街区",
+      "group": "论坛",
+      "endpoint": "https://www.kurobbs.com/mc/search",
+      "method": "GET",
+      "auth": "极验 gcaptcha4",
+      "status": "需验证码",
+      "notes": "加载 gt4.js 走极验第四代。"
+    },
+    {
+      "name": "森空岛",
+      "group": "论坛",
+      "endpoint": "https://www.skland.com/search",
+      "method": "GET",
+      "auth": "SPA",
+      "status": "需浏览器",
+      "notes": "直连只回 index.html，必须跑 JS。"
+    },
+    {
+      "name": "TapTap",
+      "group": "其他",
+      "endpoint": "https://www.taptap.cn/search/users/<kw>",
+      "method": "GET",
+      "auth": "Nuxt SPA",
+      "status": "需浏览器",
+      "notes": "165KB Nuxt 壳，用户列表由客户端渲染。"
+    },
+    {
+      "name": "优酷",
+      "group": "短视频",
+      "endpoint": "https://so.youku.com/search/q_<kw>",
+      "method": "GET",
+      "auth": "SPA",
+      "status": "需浏览器",
+      "notes": "74KB HTML 但零用户数据，需点「用户」tab。"
+    },
+    {
+      "name": "腾讯视频",
+      "group": "短视频",
+      "endpoint": "https://v.qq.com/x/search/?q=<kw>",
+      "method": "GET",
+      "auth": "SPA",
+      "status": "需浏览器",
+      "notes": "3.2KB 壳，正文是「正在搜索…」。"
+    }
+  ]
+}

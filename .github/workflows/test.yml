@@ -1,0 +1,62 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  offline:
+    name: 离线校验
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: pytest
+        run: python -m pytest tests/ -v
+
+  schema-vs-upstream:
+    name: 对比上游 schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install jsonschema requests
+      - name: 拉 sherlock 最新 schema 并校验
+        run: |
+          curl -fsSL -o /tmp/upstream.schema.json \
+            https://raw.githubusercontent.com/sherlock-project/sherlock/master/sherlock_project/resources/data.schema.json
+          python - <<'PY'
+          import json, jsonschema, sys
+          schema = json.load(open('/tmp/upstream.schema.json'))
+          bad = 0
+          for path in ('sherlock/sites.json', 'data/probes.json'):
+              data = json.load(open(path, encoding='utf-8'))
+              data = {k: v for k, v in data.items() if not k.startswith('$') and not k.startswith('_')}
+              try:
+                  jsonschema.validate(instance=data, schema=schema)
+                  print(f'OK   {path} ({len(data)} 条)')
+              except jsonschema.ValidationError as e:
+                  bad += 1
+                  print(f'FAIL {path}: {e.message}')
+                  print(f'     at {".".join(str(p) for p in e.absolute_path)}')
+          sys.exit(1 if bad else 0)
+          PY
+
+  online:
+    name: 在线 F+/F- 校验
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: verify
+        run: python scripts/verify.py --file sherlock/sites.json
