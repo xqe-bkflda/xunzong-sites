@@ -228,3 +228,37 @@ Cnblogs    F-=PASS(200)  F+=4/4   ✅
 Coolapk    F-=PASS(200)  F+=4/4   ✅
 AcFun      F-=PASS(200)  F+=1/4   ❌  F+ 挂了：随机数字命中真实用户
 ```
+
+---
+
+## 五、直连接口实测（2026-11-28）
+
+这一节是 `data/api-cn.json` 里那些接口的实测结果。跟 sherlock 无关（它们不走单次裸请求判定），
+但都是当前可用的，App 侧直接在用。
+
+### 免签名、免登录可用的 13 条
+
+| 接口 | URL | 实测 |
+|---|---|---|
+| AcFun 用户搜索 | `www.acfun.cn/rest/pc-direct/search/user?keyword=&pageNo=1&pageSize=10` | 200 / 13,943 字节，`userList[].userId` |
+| 斗鱼用户搜索 | `www.douyu.com/japi/search/api/searchUser?kw=&page=1&pageSize=10` | 200 / 13,411 字节，`data.relateUser[].anchorInfo` |
+| 贴吧用户搜索 | `tieba.baidu.com/mo/q/search/user?word=` | 200 / 27,631 字节，`exactMatch` + `fuzzyMatch` |
+| 贴吧 user_json | `tieba.baidu.com/i/sys/user_json?un=&ie=utf-8` | 存在 200 有 JSON / 不存在 200 空正文 |
+| 米游社 | `bbs-api.miyoushe.com/user/api/searchUser?keyword=&size=10` | 200 / 4,939 字节，`data.users[].nickname` |
+| 掘金搜索 | `api.juejin.cn/search_api/v1/search?query=&search_type=0` | 200 / 93,274 字节，混合结果需按 `result_type` 过滤 |
+| 网易云音乐 | `music.163.com/api/cloudsearch/pc?s=&type=1002` | 200 / 5,285 字节，`result.userprofiles` |
+| QQ音乐 | `c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg?format=json&key=` | 200 / 1,632 字节，`data.singer` |
+| 咪咕音乐 | `app.c.nf.migu.cn/MIGUM2.0/v1.0/content/search_all.do?text=` | 200 / 410 字节，需 `searchSwitch` URL 编码 |
+| Gitee | `gitee.com/api/v5/search/users?q=` | 200 / 5,409 字节，免 token |
+| bilibili card | `api.bilibili.com/x/web-interface/card?mid=` | 200 / code 0，不存在 code -404 |
+| bilibili 搜索 | `api.bilibili.com/x/web-interface/wbi/search/type` | 需 wbi 签名（已实现） |
+| 酷狗 | `mobilecdn.kugou.com/api/v3/search/singer` | **本机 000**：证书链有问题，必须关 TLS 校验 |
+
+### 需签名 / 验证码 / 浏览器 的 11 条
+
+抖音（a_bogus）、快手（sig4）、小红书（x-s/x-t）、汽水音乐（X-Argus）需要算签名；
+小黑盒（腾讯验证码 ticket）、库街区（极验第四代）需要过人机校验；
+森空岛、TapTap、优酷、腾讯视频是 SPA，必须跑 JS。
+
+这些在 App 侧走 WebView 跑真页面，在 sherlock 侧无解 —— 这是两套不同的技术路线，
+不是能力差距。

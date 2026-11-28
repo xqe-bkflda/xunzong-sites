@@ -20,7 +20,7 @@ sherlock 收录一个站点只有一个条件：**一次 GET/HEAD 请求，不�
 |---|---|
 | `sherlock/sites.json` | **可直接合并进 sherlock `data.json` 的 7 条**，已通过官方双校验 |
 | `data/probes.json` | 12 条探测规则（比上面宽，含 message 型 / 数字 ID 型），App 与脚本共用 |
-| `data/api-cn.json` | 需要签名、sherlock 收录不了的国内接口（逆向结论，供自查/自建工具用） |
+| `data/api-cn.json` | 24 条国内接口实测（13 条免签名可用 / 4 条需签名 / 5 条要浏览器或验证码 / 1 条本机连不上） |
 | `scripts/verify.py` | 对任意规则跑 F−/F+ 校验，不依赖 sherlock |
 | `scripts/merge_into_sherlock.py` | 把 `sites.json` 合并进 sherlock 源码树并跑官方 pytest |
 | `docs/contributing.md` | 怎么提 PR、维护者会看什么、常见拒绝理由 |
