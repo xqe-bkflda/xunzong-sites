@@ -2,6 +2,9 @@
 
 给 [sherlock](https://github.com/sherlock-project/sherlock) 补中国站点用的数据 + 验证工具。
 
+> **PR 已提交**：[sherlock#3259](https://github.com/sherlock-project/sherlock/pull/3259)
+> — Add 7 Chinese sites（+51/−0 行）
+
 仓库里所有内容都实测过：每条规则都跑了「3 个真实账号 + 4 个随机名」，
 并且用 sherlock 自己的引擎跑过官方的 **F− / F+ 双校验**。
 

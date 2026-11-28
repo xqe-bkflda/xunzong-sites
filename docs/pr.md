@@ -1,6 +1,13 @@
 # 提交给 sherlock 的 PR 说明
 
-这份文档是已经跑通、可以直接粘的 PR 内容。
+**已提交：https://github.com/sherlock-project/sherlock/pull/3259**
+（`add-cn-sites` → `master`，+51/−0 行，1 个文件）
+
+CI 状态：`action_required` —— 首次贡献者的 workflow 要维护者点一下才跑，属正常。
+维护者批准后会跑 `validate_modified_targets`（自动 F−/F+ 校验）和
+`update-site-list`（重新生成 sites.mdx）。
+
+这份文档保留了完整的提交流程，便于后续追加站点时复用。
 配套的 patch 在 [`0001-add-cn-sites.patch`](0001-add-cn-sites.patch)（51 行新增，0 行删除）。
 
 ---
