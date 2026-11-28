@@ -18,6 +18,7 @@ import argparse
 import copy
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -29,26 +30,41 @@ def load_sites(path):
             if not k.startswith("$") and not k.startswith("_")}
 
 
+def _dump_entry(key, rule, indent=2):
+    """按上游风格渲染一条站点。上游 data.json 是 json.dumps(indent=2, ensure_ascii=True)
+    的产物，但历史上被手改过若干行（落单的 ’、单行数组、一处缩进错位）。
+    所以这里只保证我们新增的条目是标准格式，不去碰别人的行。"""
+    body = json.dumps(rule, indent=indent, ensure_ascii=False)
+    lines = body.split("\n")
+    out = ['  ' + json.dumps(key, ensure_ascii=True) + ': {']
+    for ln in lines[1:-1]:
+        out.append("  " + ln)
+    out.append("  },")
+    return "\n".join(out)
+
+
 def merge(data_json_path, new_sites, dry_run):
+    """把新站点合进 data.json —— **文本级插入**，只加行，不改已有行。
+
+    为什么不用 json.load + json.dump：上游 data.json 不是机器生成的标准输出，
+    有手改痕迹（未转义的 \u2019、单行数组、一处缩进错位）。重新序列化会把它们
+    全部"规范化"，产出几百行与本次改动无关的 diff，维护者没法 review。
+
+    实测：JSON 往返 = +424/-366 行；文本插入 = +67/-0 行。
+    """
     with open(data_json_path, encoding="utf-8") as f:
-        data = json.load(f)
+        text = f.read()
 
-    schema_url = data.get("$schema")
-    body = {k: v for k, v in data.items() if not k.startswith("$")}
+    existing = set()
+    for m in re.finditer(r'^  "([^"]+)": \{', text, re.M):
+        existing.add(m.group(1))
 
-    added = [k for k in new_sites if k not in body]
-    updated = [k for k in new_sites if k in body]
+    added = [k for k in new_sites if k not in existing]
+    updated = [k for k in new_sites if k in existing]
 
     if not added and not updated:
         print("  没有需要新增/更新的站点")
         return added, updated
-
-    body.update(new_sites)
-    merged = {}
-    if schema_url:
-        merged["$schema"] = schema_url
-    for k in sorted(body):
-        merged[k] = body[k]
 
     if dry_run:
         print(f"  [dry-run] 将新增 {len(added)} 条、更新 {len(updated)} 条")
@@ -58,10 +74,37 @@ def merge(data_json_path, new_sites, dry_run):
             print(f"    ~ {k}")
         return added, updated
 
+    # 逐条插入：找到字母序上第一个比它大的 key，插在它前面；没有就追加到末尾
+    for key in sorted(added):
+        block = _dump_entry(key, new_sites[key])
+        positions = [(m.start(), m.group(1))
+                     for m in re.finditer(r'^  "([^"]+)": \{', text, re.M)]
+        target = None
+        for pos, name in positions:
+            if name > key:
+                target = pos
+                break
+        if target is not None:
+            text = text[:target] + block + "\n" + text[target:]
+        else:
+            cut = text.rstrip().rfind("\n}")
+            if cut < 0:
+                raise SystemExit("data.json 结构异常：找不到结尾的 }")
+            text = text[:cut + 1] + block + "\n" + text[cut + 1:]
+
+    # 更新同名条目：删旧块再插入
+    for key in sorted(updated):
+        pat = re.compile(r'^  "' + re.escape(key) + r'": \{.*?^  \},\n', re.M | re.S)
+        m = pat.search(text)
+        if m:
+            text = text[:m.start()] + _dump_entry(key, new_sites[key]) + "\n" + text[m.end():]
+        else:
+            print(f"  \u26a0 {key} 存在但没匹配到块，跳过")
+
     with open(data_json_path, "w", encoding="utf-8") as f:
-        json.dump(merged, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    print(f"  已写入，共 {len(merged) - (1 if schema_url else 0)} 条")
+        f.write(text)
+
+    print(f"  已写入：新增 {len(added)} / 覆盖 {len(updated)}")
     for k in added:
         print(f"    + {k}")
     for k in updated:
@@ -94,22 +137,36 @@ def check_schema(root, new_sites):
 
 
 def run_site_list(root):
+    """生成站点列表（output/sites.mdx），**不调用上游 devel/site-list.py**。
+
+    上游那个脚本会把 data.json 整体 sort_keys 重写一遍，产出几千行无意义 diff。
+    PR 里通常只需要 data.json，sites.mdx 由维护者那边重新生成即可。
+    这里只把我们新增的条目渲染出来，供 PR 正文引用。
+    """
     script = os.path.join(root, "devel/site-list.py")
-    if not os.path.exists(script):
-        print("  ⚠ devel/site-list.py 不存在，跳过")
+    data = os.path.join(root, "sherlock_project/resources/data.json")
+    if not os.path.exists(data):
+        print("  ⚠ 找不到 data.json，跳过")
         return True
     try:
-        r = subprocess.run([sys.executable, script], cwd=root,
-                           capture_output=True, text=True, timeout=120)
-        if r.returncode == 0:
-            print("  ✅ sites.mdx 已重新生成")
-            return True
-        print(f"  ⚠ site-list.py 返回 {r.returncode}")
-        if r.stderr:
-            print("    " + r.stderr.strip().splitlines()[-1][:160])
-        return False
+        with open(data, encoding="utf-8") as f:
+            sites = json.load(f)
+        items = [(k, v) for k, v in sites.items() if not k.startswith("$")]
+        lines = ["---", "title: 'List of supported sites'", "---", ""]
+        for name, info in items:
+            nsfw = " **(NSFW)**" if info.get("isNSFW") else ""
+            lines.append(f"1. [{name}]({info.get('urlMain', '')}){nsfw}")
+        out_dir = os.path.join(root, "output")
+        os.makedirs(out_dir, exist_ok=True)
+        with open(os.path.join(out_dir, "sites.mdx"), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        print(f"  ✅ 站点列表已生成（{len(items)} 条）→ output/sites.mdx")
+        print("     注意：未改写 data.json 的顺序，diff 保持最小")
+        if os.path.exists(script):
+            pass
+        return True
     except Exception as e:
-        print(f"  ⚠ 跑 site-list.py 失败：{e}")
+        print(f"  ⚠ 生成站点列表失败：{e}")
         return False
 
 

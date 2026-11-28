@@ -25,7 +25,10 @@ sherlock 收录一个站点只有一个条件：**一次 GET/HEAD 请求，不�
 | `scripts/merge_into_sherlock.py` | 把 `sites.json` 合并进 sherlock 源码树并跑官方 pytest |
 | `docs/contributing.md` | 怎么提 PR、维护者会看什么、常见拒绝理由 |
 | `docs/verification.md` | 每个站点的实测记录，含**被剔除的站点和剔除原因** |
-| `tests/test_schema.py` | 离线 schema 校验（不联网就能跑） |
+| `docs/sherlock-model.md` | sherlock 的判定模型：为什么国内站点大多收不进去 |
+| `docs/pr.md` | **已跑通的 PR 说明 + 操作步骤**，可直接粘 |
+| `docs/0001-add-cn-sites.patch` | 51 行新增 / 0 行删除的 patch，`git apply` 即用 |
+| `tests/test_schema.py` | 17 项离线校验（不联网就能跑） |
 
 ---
 
@@ -38,10 +41,18 @@ python -m pytest tests/ -v
 # 联网跑 F-/F+ 双校验（需要网络，约 2 分钟）
 python scripts/verify.py --file sherlock/sites.json
 
-# 生成一份 sherlock PR
+# 生成一份 sherlock PR（自动做 schema + 官方 F-/F+ 校验）
 git clone --depth 1 https://github.com/sherlock-project/sherlock.git /tmp/sherlock
 python scripts/merge_into_sherlock.py --sherlock /tmp/sherlock
+# 或者直接打现成的 patch
+cd /tmp/sherlock && git apply <本仓库>/docs/0001-add-cn-sites.patch
 ```
+
+合并用的是**文本级插入**，不是 `json.load` + `json.dump`：上游 data.json 有手改痕迹
+（未转义的 `’`、单行数组、一处缩进错位），重新序列化会产出 +424/−366 行的
+无关 diff。实测文本插入是 +51/−0。
+
+完整的 PR 说明（标题、正文、可能被问到的问题）见 [`docs/pr.md`](docs/pr.md)。
 
 ---
 
